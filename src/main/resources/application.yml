@@ -1,0 +1,73 @@
+spring:
+  application:
+    name: device-monitoring-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/device_monitoring}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  # host, port and credentials come from SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME and
+  # SPRING_MAIL_PASSWORD; without SPRING_MAIL_HOST no mail sender exists and digests are only logged
+  mail:
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      # well below the dispatcher lease, so a slow server cannot cause a reclaim and a duplicate email
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration: ${JWT_EXPIRATION:1h}
+
+notifications:
+  # EMAIL is implemented; SMS and PUSH are accepted but logged as not supported yet
+  channel: ${NOTIFICATION_CHANNEL:EMAIL}
+  min-severity: CRITICAL
+  poll-interval: PT30S
+  batch-size: 10
+  lease: PT2M
+  max-attempts: 5
+  retry-delay: PT1M
+  from-address: ${NOTIFICATION_FROM:alerts@device-monitoring.local}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  health:
+    # an SMTP outage must not take the service out of readiness: notifications wait in the outbox and retry
+    mail:
+      enabled: false
+
+logging:
+  level:
+    root: INFO
+    dev.albertmanukyan.monitoring: ${APP_LOG_LEVEL:INFO}
+    org.hibernate.SQL: ${SQL_LOG_LEVEL:WARN}

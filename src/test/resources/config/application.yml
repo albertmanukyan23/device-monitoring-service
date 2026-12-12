@@ -1,0 +1,8 @@
+# Spring Boot merges classpath:/config/application.yml over the main file,
+# so tests and bootTestRun start without the JWT_SECRET environment variable.
+security:
+  jwt:
+    secret: test-only-secret-key-of-at-least-32-bytes
+# tests call the notification dispatcher directly; the first scheduled run comes after a day, so it never races them
+notifications:
+  poll-interval: PT24H
