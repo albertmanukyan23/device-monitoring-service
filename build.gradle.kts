@@ -7,6 +7,7 @@ plugins {
 
 group = "dev.albertmanukyan"
 version = "0.0.1-SNAPSHOT"
+description = "Backend for registering devices, receiving their metrics and opening and closing alerts by rules"
 
 java {
 	toolchain {
@@ -63,9 +64,4 @@ tasks.jar {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
-}
-
-// bootTestRun reads the test configuration too, but a local run should dispatch notifications as usual
-tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootTestRun") {
-	systemProperty("notifications.poll-interval", "PT30S")
 }

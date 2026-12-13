@@ -9,10 +9,8 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 
-// operator queries filter by manager in the same statement, so a foreign device is simply not found
 public interface DeviceRepository extends JpaRepository<Device, Long> {
 
-	// loads managers in the same query, so a page of devices never triggers one query per manager
 	@EntityGraph(attributePaths = "manager")
 	Page<Device> findByManagerId(Long managerId, Pageable pageable);
 

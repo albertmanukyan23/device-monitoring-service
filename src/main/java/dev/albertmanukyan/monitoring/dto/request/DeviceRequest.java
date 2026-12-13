@@ -10,5 +10,6 @@ public record DeviceRequest(
 		@NotBlank @Size(max = 255) String name,
 		@NotNull DeviceType type,
 		@NotBlank @Size(max = 1000) String location,
-		@Size(max = 50) Map<@NotBlank @Size(max = 255) String, @NotNull @Size(max = 255) String> attributes) {
+		@Size(max = 50)
+		Map<@NotBlank @Size(max = 255) String, @NotNull @Size(max = 255) String> attributes) {
 }

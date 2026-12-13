@@ -5,12 +5,12 @@ create table devices (
     type         varchar(50)  not null,
     location     text         not null,
     attributes   jsonb        not null default '{}',
-    status       varchar(15)  not null,
-    -- only the SHA-256 of the device key is stored; the plain key is shown once at registration
+    status       varchar(50)  not null,
     api_key_hash varchar(64)  not null,
-    -- the operator who registered the device; receives its alert notifications
     manager_id   bigint       not null,
     created_at   timestamptz  not null default now(),
+    updated_at   timestamptz  not null default now(),
+
     constraint fk_devices_manager foreign key (manager_id) references users (id),
     constraint ck_devices_type check (type in ('SENSOR', 'GATEWAY', 'CONTROLLER')),
     constraint ck_devices_status check (status in ('ACTIVE', 'INACTIVE')),

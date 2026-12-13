@@ -32,12 +32,12 @@ public class AlertInstance {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "device_id")
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	private Device device;
 
-	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "rule_id")
+	@ManyToOne(fetch = FetchType.LAZY)
 	@OnDelete(action = OnDeleteAction.SET_NULL)
 	private AlertRule rule;
 

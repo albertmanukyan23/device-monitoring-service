@@ -1,6 +1,7 @@
 package dev.albertmanukyan.monitoring.service;
 
 import dev.albertmanukyan.monitoring.dto.request.DeviceRequest;
+import dev.albertmanukyan.monitoring.dto.request.PageQuery;
 import dev.albertmanukyan.monitoring.dto.response.DeviceResponse;
 import dev.albertmanukyan.monitoring.dto.response.PageResponse;
 import dev.albertmanukyan.monitoring.dto.response.RegisteredDeviceResponse;
@@ -11,8 +12,6 @@ import dev.albertmanukyan.monitoring.repository.DeviceRepository;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class DeviceService {
 
 	private static final String RESOURCE_NAME = "Device";
-	private static final String SORT_PROPERTY = "id";
 
 	private final DeviceRepository deviceRepository;
 	private final DeviceMapper deviceMapper;
@@ -48,9 +46,8 @@ public class DeviceService {
 	}
 
 	@Transactional(readOnly = true)
-	public PageResponse<DeviceResponse> list(int page, int size) {
-		PageRequest pageRequest = PageRequest.of(page, size, Sort.by(SORT_PROPERTY));
-		return PageResponse.from(deviceRepository.findByManagerId(currentUser.id(), pageRequest)
+	public PageResponse<DeviceResponse> list(PageQuery paging) {
+		return PageResponse.from(deviceRepository.findByManagerId(currentUser.id(), paging.toPageable())
 				.map(deviceMapper::toResponse));
 	}
 
@@ -91,7 +88,7 @@ public class DeviceService {
 				.orElseThrow(() -> new ResourceNotFoundException(RESOURCE_NAME, id));
 	}
 
-	// a device of another manager answers like a missing one, so its id is not revealed
+	@Transactional(propagation = Propagation.MANDATORY)
 	public Device findOwnedDevice(Long id) {
 		return deviceRepository.findByIdAndManagerId(id, currentUser.id())
 				.orElseThrow(() -> new ResourceNotFoundException(RESOURCE_NAME, id));

@@ -10,8 +10,8 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -60,7 +60,6 @@ public class SecurityConfig {
 		AuthenticationEntryPoint entryPoint = new ProblemDetailAuthenticationEntryPoint(
 				new BearerTokenAuthenticationEntryPoint(), ErrorMessages.MISSING_OR_INVALID_TOKEN, jsonMapper);
 		return http
-				// stateless token API without cookies, so CSRF protection does not apply
 				.csrf(AbstractHttpConfigurer::disable)
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(auth -> auth

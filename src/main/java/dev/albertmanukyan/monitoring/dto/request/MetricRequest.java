@@ -10,8 +10,13 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 public record MetricRequest(
-		@NotBlank @Size(max = 255) @Pattern(regexp = "^[a-z][a-z0-9_]*$", message = ErrorMessages.METRIC_NAME_FORMAT)
+		@NotBlank @Size(max = 255)
+		@Pattern(regexp = NAME_PATTERN, message = ErrorMessages.METRIC_NAME_FORMAT)
 		String name,
 		@NotNull BigDecimal value,
 		@NotNull @PastOrPresent Instant measuredAt) {
+
+	// lower snake_case, so a rule's metric name matches what devices send
+	public static final String NAME_PATTERN = "^[a-z][a-z0-9_]*$";
+
 }

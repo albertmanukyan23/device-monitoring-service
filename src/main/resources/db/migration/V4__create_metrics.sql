@@ -6,6 +6,7 @@ create table metrics (
     value       numeric      not null,
     measured_at timestamptz  not null,
     created_at  timestamptz  not null default now(),
+
     constraint fk_metrics_device foreign key (device_id) references devices (id)
 );
 

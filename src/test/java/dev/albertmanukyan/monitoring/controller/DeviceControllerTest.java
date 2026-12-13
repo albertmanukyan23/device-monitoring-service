@@ -11,7 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import dev.albertmanukyan.monitoring.config.TestcontainersConfiguration;
+import dev.albertmanukyan.monitoring.config.IntegrationTest;
 import dev.albertmanukyan.monitoring.dto.request.DeviceRequest;
 import dev.albertmanukyan.monitoring.dto.response.DeviceResponse;
 import dev.albertmanukyan.monitoring.dto.response.ManagerResponse;
@@ -27,12 +27,6 @@ import dev.albertmanukyan.monitoring.model.AlertInstance;
 import dev.albertmanukyan.monitoring.model.AlertRule;
 import dev.albertmanukyan.monitoring.model.Device;
 import dev.albertmanukyan.monitoring.model.User;
-import dev.albertmanukyan.monitoring.repository.AlertInstanceRepository;
-import dev.albertmanukyan.monitoring.repository.AlertRuleRepository;
-import dev.albertmanukyan.monitoring.repository.DeviceRepository;
-import dev.albertmanukyan.monitoring.repository.MetricRepository;
-import dev.albertmanukyan.monitoring.repository.NotificationOutboxRepository;
-import dev.albertmanukyan.monitoring.repository.UserRepository;
 import dev.albertmanukyan.monitoring.service.DeviceKeyService;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -43,29 +37,19 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-import net.datafaker.Faker;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
-import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
-class DeviceControllerTest {
+class DeviceControllerTest extends IntegrationTest {
 
 	private static final String DEVICES_URL = "/api/v1/devices";
 	private static final String DEVICE_URL = "/api/v1/devices/{id}";
@@ -77,31 +61,6 @@ class DeviceControllerTest {
 	private static final String LOCATION_FIELD = "location";
 	private static final String ATTRIBUTES_FIELD = "attributes";
 	private static final String BLANK = " ";
-	private static final Faker FAKER = new Faker();
-
-	@Autowired
-	private MockMvc mockMvc;
-
-	@Autowired
-	private JsonMapper jsonMapper;
-
-	@Autowired
-	private DeviceRepository deviceRepository;
-
-	@Autowired
-	private UserRepository userRepository;
-
-	@Autowired
-	private AlertRuleRepository alertRuleRepository;
-
-	@Autowired
-	private MetricRepository metricRepository;
-
-	@Autowired
-	private NotificationOutboxRepository notificationOutboxRepository;
-
-	@Autowired
-	private AlertInstanceRepository alertInstanceRepository;
 
 	@Autowired
 	private DeviceKeyService deviceKeyService;
@@ -109,22 +68,15 @@ class DeviceControllerTest {
 	private User currentUser;
 
 	@BeforeEach
-	void cleanDatabaseAndSaveCurrentUser() {
-		notificationOutboxRepository.deleteAll();
-		alertInstanceRepository.deleteAll();
-		metricRepository.deleteAll();
-		alertRuleRepository.deleteAll();
-		deviceRepository.deleteAll();
-		userRepository.deleteAll();
+	void saveCurrentUser() {
 		currentUser = saveManager();
 	}
 
 	@Test
 	void create_validRequest_returns201ActiveDevice() throws Exception {
 		DeviceRequest request = randomDeviceRequest();
-		User manager = saveManager();
 
-		String content = mockMvc.perform(post(DEVICES_URL).with(tokenOf(manager))
+		String content = mockMvc.perform(post(DEVICES_URL).with(ownerToken())
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(jsonMapper.writeValueAsString(request)))
 				.andExpect(status().isCreated())
@@ -139,12 +91,19 @@ class DeviceControllerTest {
 		assertThat(response.attributes()).isEqualTo(request.attributes());
 		assertThat(response.status()).isEqualTo(DeviceStatus.ACTIVE);
 		assertThat(response.createdAt()).isNotNull();
-		assertThat(response.manager()).isEqualTo(new ManagerResponse(manager.getId(), manager.getName(),
-				manager.getSurname(), manager.getEmail()));
-		assertThat(deviceRepository.existsById(response.id())).isTrue();
+		assertThat(response.manager()).isEqualTo(new ManagerResponse(currentUser.getId(), currentUser.getName(),
+				currentUser.getSurname(), currentUser.getEmail()));
 		assertThat(response.apiKey()).startsWith(DeviceKeyService.KEY_PREFIX);
-		assertThat(deviceRepository.findById(response.id()).orElseThrow().getApiKeyHash())
-				.isEqualTo(deviceKeyService.hash(response.apiKey()));
+		Device saved = deviceRepository.findById(response.id()).orElseThrow();
+		assertThat(saved.getName()).isEqualTo(request.name());
+		assertThat(saved.getType()).isEqualTo(request.type());
+		assertThat(saved.getLocation()).isEqualTo(request.location());
+		assertThat(saved.getAttributes()).isEqualTo(request.attributes());
+		assertThat(saved.getStatus()).isEqualTo(DeviceStatus.ACTIVE);
+		assertThat(saved.getManager().getId()).isEqualTo(currentUser.getId());
+		assertThat(saved.getCreatedAt()).isEqualTo(response.createdAt());
+		assertThat(saved.getUpdatedAt()).isEqualTo(saved.getCreatedAt());
+		assertThat(saved.getApiKeyHash()).isEqualTo(deviceKeyService.hash(response.apiKey()));
 	}
 
 	@Test
@@ -152,7 +111,7 @@ class DeviceControllerTest {
 		DeviceRequest request = new DeviceRequest(FAKER.device().modelName(), FAKER.options().option(DeviceType.class),
 				FAKER.address().fullAddress(), null);
 
-		String content = mockMvc.perform(post(DEVICES_URL).with(tokenOf(saveManager()))
+		String content = mockMvc.perform(post(DEVICES_URL).with(ownerToken())
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(jsonMapper.writeValueAsString(request)))
 				.andExpect(status().isCreated())
@@ -236,11 +195,14 @@ class DeviceControllerTest {
 		assertThat(response.manager().id()).isEqualTo(device.getManager().getId());
 	}
 
-	@Test
-	void get_unknownId_returns404() throws Exception {
+	@ParameterizedTest(name = "{0} {1}")
+	@MethodSource("idEndpoints")
+	void idEndpoint_unknownId_returns404(HttpMethod method, String url) throws Exception {
 		long id = unknownId();
 
-		mockMvc.perform(get(DEVICE_URL, id).with(ownerToken()))
+		mockMvc.perform(request(method, url, id).with(ownerToken())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(jsonMapper.writeValueAsString(randomDeviceRequest())))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.detail").value(ErrorMessages.RESOURCE_NOT_FOUND.formatted(DEVICE_RESOURCE, id)));
 	}
@@ -307,18 +269,16 @@ class DeviceControllerTest {
 		assertThat(response.type()).isEqualTo(request.type());
 		assertThat(response.location()).isEqualTo(request.location());
 		assertThat(response.attributes()).isEqualTo(request.attributes());
-		assertThat(deviceRepository.findById(device.getId()).orElseThrow().getName()).isEqualTo(request.name());
-	}
-
-	@Test
-	void update_unknownId_returns404() throws Exception {
-		long id = unknownId();
-
-		mockMvc.perform(put(DEVICE_URL, id).with(ownerToken())
-						.contentType(MediaType.APPLICATION_JSON)
-						.content(jsonMapper.writeValueAsString(randomDeviceRequest())))
-				.andExpect(status().isNotFound())
-				.andExpect(jsonPath("$.detail").value(ErrorMessages.RESOURCE_NOT_FOUND.formatted(DEVICE_RESOURCE, id)));
+		Device updated = deviceRepository.findById(device.getId()).orElseThrow();
+		assertThat(updated.getName()).isEqualTo(request.name());
+		assertThat(updated.getType()).isEqualTo(request.type());
+		assertThat(updated.getLocation()).isEqualTo(request.location());
+		assertThat(updated.getAttributes()).isEqualTo(request.attributes());
+		assertThat(updated.getStatus()).isEqualTo(DeviceStatus.ACTIVE);
+		assertThat(updated.getManager().getId()).isEqualTo(currentUser.getId());
+		assertThat(updated.getApiKeyHash()).isEqualTo(device.getApiKeyHash());
+		assertThat(updated.getCreatedAt()).isEqualTo(device.getCreatedAt());
+		assertThat(updated.getUpdatedAt()).isAfter(device.getCreatedAt());
 	}
 
 	@Test
@@ -337,8 +297,13 @@ class DeviceControllerTest {
 	}
 
 	@Test
-	void deactivate_activeDevice_returnsInactive() throws Exception {
+	void deactivate_deviceWithOpenAlert_returnsInactiveAndClosesAlert() throws Exception {
 		Device device = saveDevice();
+		AlertRule rule = alertRuleRepository.save(new AlertRule(device, FAKER.lorem().word().toLowerCase(Locale.ROOT),
+				RuleOperator.GREATER_THAN, BigDecimal.TEN, Severity.HIGH));
+		AlertInstance alert = alertInstanceRepository.save(new AlertInstance(rule, BigDecimal.valueOf(20),
+				Instant.now().minus(1, ChronoUnit.HOURS)));
+		Instant requestedAt = Instant.now();
 
 		mockMvc.perform(post(DEACTIVATE_URL, device.getId()).with(ownerToken()))
 				.andExpect(status().isOk())
@@ -346,22 +311,9 @@ class DeviceControllerTest {
 
 		assertThat(deviceRepository.findById(device.getId()).orElseThrow().getStatus())
 				.isEqualTo(DeviceStatus.INACTIVE);
-	}
-
-	@Test
-	void deactivate_deviceWithOpenAlert_closesIt() throws Exception {
-		Device device = saveDevice();
-		AlertRule rule = alertRuleRepository.save(new AlertRule(device, FAKER.lorem().word().toLowerCase(Locale.ROOT),
-				RuleOperator.GREATER_THAN, BigDecimal.TEN, Severity.HIGH));
-		AlertInstance alert = alertInstanceRepository.save(new AlertInstance(rule, BigDecimal.valueOf(20),
-				Instant.now().minus(1, ChronoUnit.HOURS)));
-
-		mockMvc.perform(post(DEACTIVATE_URL, device.getId()).with(ownerToken()))
-				.andExpect(status().isOk());
-
 		AlertInstance closed = alertInstanceRepository.findById(alert.getId()).orElseThrow();
 		assertThat(closed.getStatus()).isEqualTo(AlertStatus.CLOSED);
-		assertThat(closed.getClosedAt()).isNotNull();
+		assertThat(closed.getClosedAt()).isBetween(requestedAt, Instant.now());
 	}
 
 	@Test
@@ -387,16 +339,6 @@ class DeviceControllerTest {
 
 		assertThat(deviceRepository.findById(device.getId()).orElseThrow().getStatus())
 				.isEqualTo(DeviceStatus.ACTIVE);
-	}
-
-	@ParameterizedTest
-	@ValueSource(strings = {ACTIVATE_URL, DEACTIVATE_URL})
-	void lifecycleAction_unknownId_returns404(String url) throws Exception {
-		long id = unknownId();
-
-		mockMvc.perform(post(url, id).with(ownerToken()))
-				.andExpect(status().isNotFound())
-				.andExpect(jsonPath("$.detail").value(ErrorMessages.RESOURCE_NOT_FOUND.formatted(DEVICE_RESOURCE, id)));
 	}
 
 	@ParameterizedTest(name = "{0} {1}")
@@ -437,29 +379,17 @@ class DeviceControllerTest {
 	}
 
 	private Device saveDevice() {
-		return deviceRepository.save(newDevice(currentUser));
+		return saveDevice(currentUser);
 	}
 
 	private Device saveForeignDevice() {
-		return deviceRepository.save(newDevice(saveManager()));
-	}
-
-	private Device newDevice(User manager) {
-		DeviceRequest request = randomDeviceRequest();
-		Device device = new Device(request.name(), request.type(), request.location(), request.attributes(),
-				manager);
-		device.issueApiKey(FAKER.hashing().sha256());
-		return device;
+		return saveDevice(saveManager());
 	}
 
 	private static DeviceRequest randomDeviceRequest() {
 		return new DeviceRequest(FAKER.device().modelName(), FAKER.options().option(DeviceType.class),
 				FAKER.address().fullAddress(),
 				Map.of("serialNumber", FAKER.device().serial(), "vendor", FAKER.device().manufacturer()));
-	}
-
-	private static long unknownId() {
-		return FAKER.number().numberBetween(1_000_000L, 2_000_000L);
 	}
 
 	private static Stream<Arguments> invalidDeviceRequests() {
@@ -471,7 +401,7 @@ class DeviceControllerTest {
 		String tooLongText = FAKER.lorem().characters(256);
 		String tooLongLocation = FAKER.lorem().characters(1001);
 		Map<String, String> tooManyAttributes = IntStream.rangeClosed(1, 51).boxed()
-				.collect(Collectors.toMap(index -> key + index, index -> value));
+				.collect(Collectors.toMap(index -> key + index, _ -> value));
 		return Stream.of(
 				Arguments.of(new DeviceRequest(BLANK, type, location, null), NAME_FIELD),
 				Arguments.of(new DeviceRequest(tooLongText, type, location, null), NAME_FIELD),
@@ -500,16 +430,7 @@ class DeviceControllerTest {
 	}
 
 	private JwtRequestPostProcessor ownerToken() {
-		return tokenOf(currentUser);
-	}
-
-	private static JwtRequestPostProcessor tokenOf(User user) {
-		return jwt().jwt(token -> token.subject(user.getId().toString()));
-	}
-
-	private User saveManager() {
-		return userRepository.save(new User(FAKER.name().firstName(), FAKER.name().lastName(),
-				FAKER.internet().emailAddress().toLowerCase(Locale.ROOT), FAKER.hashing().sha256()));
+		return jwt().jwt(token -> token.subject(currentUser.getId().toString()));
 	}
 
 }

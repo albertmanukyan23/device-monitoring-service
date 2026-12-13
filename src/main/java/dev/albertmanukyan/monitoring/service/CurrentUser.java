@@ -7,15 +7,17 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 
-// the operator of the current request; the token is signed by us and its subject is the user id
 @Slf4j
 @Component
 public class CurrentUser {
 
 	public Long id() {
-		JwtAuthenticationToken token = (JwtAuthenticationToken) SecurityContextHolder.getContext().getAuthentication();
+		if (!(SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken token)) {
+			throw new IllegalStateException("No operator JWT in the security context");
+		}
+		String subject = token.getToken().getSubject();
 		try {
-			return Long.valueOf(token.getToken().getSubject());
+			return Long.valueOf(subject == null ? "" : subject);
 		} catch (NumberFormatException _) {
 			log.warn("Token subject is not a user id");
 			throw new UnauthorizedException(ErrorMessages.INVALID_TOKEN_SUBJECT);

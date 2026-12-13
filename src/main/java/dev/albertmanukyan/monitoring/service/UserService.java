@@ -10,9 +10,7 @@ import dev.albertmanukyan.monitoring.exception.UnauthorizedException;
 import dev.albertmanukyan.monitoring.mapper.UserMapper;
 import dev.albertmanukyan.monitoring.model.User;
 import dev.albertmanukyan.monitoring.repository.UserRepository;
-
 import java.util.Locale;
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -41,7 +39,6 @@ public class UserService {
 		return userMapper.toResponse(saved);
 	}
 
-	// unknown email and wrong password fail identically so the API does not reveal registered emails
 	@Transactional(readOnly = true)
 	public TokenResponse login(LoginRequest request) {
 		User user = userRepository.findByEmail(normalizeEmail(request.email()))
@@ -51,7 +48,6 @@ public class UserService {
 		return tokenService.issue(user);
 	}
 
-	// the id comes from a token we signed, so an unknown one means the user no longer exists
 	@Transactional(readOnly = true)
 	public User findUser(Long id) {
 		return userRepository.findById(id).orElseThrow(UserService::invalidSubject);

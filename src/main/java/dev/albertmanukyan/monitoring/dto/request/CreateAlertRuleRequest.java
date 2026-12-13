@@ -8,14 +8,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
-
 import java.math.BigDecimal;
 
 public record CreateAlertRuleRequest(
 		@NotNull @Positive Long deviceId,
-		@NotBlank
-		@Size(max = 255)
-		@Pattern(regexp = "^[a-z][a-z0-9_]*$", message = ErrorMessages.METRIC_NAME_FORMAT)
+		@NotBlank @Size(max = 255)
+		@Pattern(regexp = MetricRequest.NAME_PATTERN, message = ErrorMessages.METRIC_NAME_FORMAT)
 		String metricName,
 		@NotNull RuleOperator operator,
 		@NotNull BigDecimal threshold,

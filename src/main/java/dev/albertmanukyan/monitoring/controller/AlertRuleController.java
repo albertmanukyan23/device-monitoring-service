@@ -1,8 +1,8 @@
 package dev.albertmanukyan.monitoring.controller;
 
 import dev.albertmanukyan.monitoring.dto.request.CreateAlertRuleRequest;
-import dev.albertmanukyan.monitoring.dto.request.UpdateAlertRuleRequest;
 import dev.albertmanukyan.monitoring.dto.request.PageQuery;
+import dev.albertmanukyan.monitoring.dto.request.UpdateAlertRuleRequest;
 import dev.albertmanukyan.monitoring.dto.response.AlertRuleResponse;
 import dev.albertmanukyan.monitoring.dto.response.PageResponse;
 import dev.albertmanukyan.monitoring.service.AlertRuleService;
@@ -39,10 +39,11 @@ public class AlertRuleController {
 	@ApiResponses({
 			@ApiResponse(responseCode = "201", description = "Rule created"),
 			@ApiResponse(responseCode = "400", description = "Invalid request"),
-			@ApiResponse(responseCode = "404", description = "Device not found")
+			@ApiResponse(responseCode = "401", description = "Missing or invalid token"),
+			@ApiResponse(responseCode = "404", description = "Device not found"),
+			@ApiResponse(responseCode = "409", description = "Rule with the same condition exists")
 	})
-	public ResponseEntity<AlertRuleResponse> create(
-			@Valid @RequestBody CreateAlertRuleRequest request) {
+	public ResponseEntity<AlertRuleResponse> create(@Valid @RequestBody CreateAlertRuleRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(alertRuleService.create(request));
 	}
 
@@ -51,6 +52,7 @@ public class AlertRuleController {
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Rule found"),
 			@ApiResponse(responseCode = "400", description = "Invalid id"),
+			@ApiResponse(responseCode = "401", description = "Missing or invalid token"),
 			@ApiResponse(responseCode = "404", description = "Rule not found")
 	})
 	public ResponseEntity<AlertRuleResponse> get(@PathVariable @Positive Long id) {
@@ -61,12 +63,13 @@ public class AlertRuleController {
 	@Operation(summary = "List alert rules, optionally for one device")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Page of rules"),
-			@ApiResponse(responseCode = "400", description = "Invalid parameters")
+			@ApiResponse(responseCode = "400", description = "Invalid parameters"),
+			@ApiResponse(responseCode = "401", description = "Missing or invalid token")
 	})
 	public ResponseEntity<PageResponse<AlertRuleResponse>> list(
 			@RequestParam(required = false) @Positive Long deviceId,
 			@Valid @ParameterObject PageQuery paging) {
-		return ResponseEntity.ok(alertRuleService.list(deviceId, paging.page(), paging.size()));
+		return ResponseEntity.ok(alertRuleService.list(deviceId, paging));
 	}
 
 	@PutMapping("/{id}")
@@ -74,7 +77,9 @@ public class AlertRuleController {
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Rule updated"),
 			@ApiResponse(responseCode = "400", description = "Invalid request"),
-			@ApiResponse(responseCode = "404", description = "Rule not found")
+			@ApiResponse(responseCode = "401", description = "Missing or invalid token"),
+			@ApiResponse(responseCode = "404", description = "Rule not found"),
+			@ApiResponse(responseCode = "409", description = "Rule with the same condition exists")
 	})
 	public ResponseEntity<AlertRuleResponse> update(
 			@PathVariable @Positive Long id,
@@ -86,6 +91,8 @@ public class AlertRuleController {
 	@Operation(summary = "Delete an alert rule")
 	@ApiResponses({
 			@ApiResponse(responseCode = "204", description = "Rule deleted"),
+			@ApiResponse(responseCode = "400", description = "Invalid id"),
+			@ApiResponse(responseCode = "401", description = "Missing or invalid token"),
 			@ApiResponse(responseCode = "404", description = "Rule not found")
 	})
 	public ResponseEntity<Void> delete(@PathVariable @Positive Long id) {

@@ -31,12 +31,12 @@ public class NotificationOutbox {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "alert_id")
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	private AlertInstance alert;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "recipient_id")
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	private User recipient;
 
 	private String recipientAddress;

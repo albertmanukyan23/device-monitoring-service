@@ -26,7 +26,6 @@ spring:
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
-      # well below the dispatcher lease, so a slow server cannot cause a reclaim and a duplicate email
       mail.smtp.connectiontimeout: 10000
       mail.smtp.timeout: 10000
       mail.smtp.writetimeout: 10000
@@ -45,8 +44,8 @@ notifications:
   channel: ${NOTIFICATION_CHANNEL:EMAIL}
   min-severity: CRITICAL
   poll-interval: PT30S
-  batch-size: 10
-  lease: PT2M
+  batch-size: 50
+  lease: PT10M
   max-attempts: 5
   retry-delay: PT1M
   from-address: ${NOTIFICATION_FROM:alerts@device-monitoring.local}

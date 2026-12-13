@@ -24,7 +24,6 @@ public class AlertRuleMapper {
 		rule.setEnabled(request.enabled());
 	}
 
-	// reading the id of the lazy device proxy does not trigger a query
 	public AlertRuleResponse toResponse(AlertRule rule) {
 		return new AlertRuleResponse(rule.getId(), rule.getDevice().getId(), rule.getMetricName(), rule.getOperator(),
 				rule.getThreshold(), rule.getSeverity(), rule.isEnabled(), rule.getCreatedAt());

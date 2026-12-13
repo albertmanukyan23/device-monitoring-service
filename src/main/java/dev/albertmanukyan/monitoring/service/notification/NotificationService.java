@@ -1,7 +1,7 @@
-package dev.albertmanukyan.monitoring.service;
+package dev.albertmanukyan.monitoring.service.notification;
 
-import dev.albertmanukyan.monitoring.dto.notification.NotificationMessage;
 import dev.albertmanukyan.monitoring.config.properties.NotificationProperties;
+import dev.albertmanukyan.monitoring.dto.notification.NotificationMessage;
 import dev.albertmanukyan.monitoring.enums.NotificationChannel;
 import dev.albertmanukyan.monitoring.model.AlertInstance;
 import dev.albertmanukyan.monitoring.model.NotificationOutbox;
@@ -29,7 +29,6 @@ public class NotificationService {
 	private final NotificationProperties properties;
 	private final Clock clock;
 
-	// runs inside the metric transaction: an alert is never stored without its notification
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void enqueue(List<AlertInstance> alerts) {
 		Instant now = Instant.now(clock);
@@ -46,7 +45,7 @@ public class NotificationService {
 
 	// claims due events under a lease and groups them, so each recipient gets one message per channel and run
 	@Transactional
-	List<NotificationMessage> claimMessages() {
+	public List<NotificationMessage> claimMessages() {
 		Instant now = Instant.now(clock);
 		List<NotificationOutbox> events = notificationOutboxRepository.findDueForUpdate(now, properties.batchSize());
 		events.forEach(event -> event.claim(now.plus(properties.lease())));

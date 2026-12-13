@@ -37,10 +37,9 @@ public class DeviceController {
 	@ApiResponses({
 			@ApiResponse(responseCode = "201", description = "Device registered"),
 			@ApiResponse(responseCode = "400", description = "Invalid request"),
-			@ApiResponse(responseCode = "401", description = "Token does not belong to an existing user")
+			@ApiResponse(responseCode = "401", description = "Missing or invalid token")
 	})
-	public ResponseEntity<RegisteredDeviceResponse> create(
-			@Valid @RequestBody DeviceRequest request) {
+	public ResponseEntity<RegisteredDeviceResponse> create(@Valid @RequestBody DeviceRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(deviceService.create(request));
 	}
 
@@ -49,6 +48,7 @@ public class DeviceController {
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Device found"),
 			@ApiResponse(responseCode = "400", description = "Invalid id"),
+			@ApiResponse(responseCode = "401", description = "Missing or invalid token"),
 			@ApiResponse(responseCode = "404", description = "Device not found")
 	})
 	public ResponseEntity<DeviceResponse> get(@PathVariable @Positive Long id) {
@@ -59,11 +59,11 @@ public class DeviceController {
 	@Operation(summary = "List devices")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Page of the user's devices"),
-			@ApiResponse(responseCode = "400", description = "Invalid paging parameters")
+			@ApiResponse(responseCode = "400", description = "Invalid parameters"),
+			@ApiResponse(responseCode = "401", description = "Missing or invalid token")
 	})
-	public ResponseEntity<PageResponse<DeviceResponse>> list(
-			@Valid @ParameterObject PageQuery paging) {
-		return ResponseEntity.ok(deviceService.list(paging.page(), paging.size()));
+	public ResponseEntity<PageResponse<DeviceResponse>> list(@Valid @ParameterObject PageQuery paging) {
+		return ResponseEntity.ok(deviceService.list(paging));
 	}
 
 	@PutMapping("/{id}")
@@ -71,6 +71,7 @@ public class DeviceController {
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Device updated"),
 			@ApiResponse(responseCode = "400", description = "Invalid request"),
+			@ApiResponse(responseCode = "401", description = "Missing or invalid token"),
 			@ApiResponse(responseCode = "404", description = "Device not found")
 	})
 	public ResponseEntity<DeviceResponse> update(
@@ -83,6 +84,8 @@ public class DeviceController {
 	@Operation(summary = "Activate a device")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Device is active"),
+			@ApiResponse(responseCode = "400", description = "Invalid id"),
+			@ApiResponse(responseCode = "401", description = "Missing or invalid token"),
 			@ApiResponse(responseCode = "404", description = "Device not found")
 	})
 	public ResponseEntity<DeviceResponse> activate(@PathVariable @Positive Long id) {
@@ -93,6 +96,8 @@ public class DeviceController {
 	@Operation(summary = "Deactivate a device")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Device is inactive"),
+			@ApiResponse(responseCode = "400", description = "Invalid id"),
+			@ApiResponse(responseCode = "401", description = "Missing or invalid token"),
 			@ApiResponse(responseCode = "404", description = "Device not found")
 	})
 	public ResponseEntity<DeviceResponse> deactivate(@PathVariable @Positive Long id) {

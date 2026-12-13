@@ -10,13 +10,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import dev.albertmanukyan.monitoring.config.TestcontainersConfiguration;
+import dev.albertmanukyan.monitoring.config.IntegrationTest;
 import dev.albertmanukyan.monitoring.dto.request.CreateAlertRuleRequest;
 import dev.albertmanukyan.monitoring.dto.request.UpdateAlertRuleRequest;
 import dev.albertmanukyan.monitoring.dto.response.AlertRuleResponse;
 import dev.albertmanukyan.monitoring.dto.response.PageResponse;
 import dev.albertmanukyan.monitoring.enums.AlertStatus;
-import dev.albertmanukyan.monitoring.enums.DeviceType;
 import dev.albertmanukyan.monitoring.enums.RuleOperator;
 import dev.albertmanukyan.monitoring.enums.Severity;
 import dev.albertmanukyan.monitoring.exception.ErrorMessages;
@@ -24,41 +23,24 @@ import dev.albertmanukyan.monitoring.model.AlertInstance;
 import dev.albertmanukyan.monitoring.model.AlertRule;
 import dev.albertmanukyan.monitoring.model.Device;
 import dev.albertmanukyan.monitoring.model.User;
-import dev.albertmanukyan.monitoring.repository.AlertInstanceRepository;
-import dev.albertmanukyan.monitoring.repository.AlertRuleRepository;
-import dev.albertmanukyan.monitoring.repository.DeviceRepository;
-import dev.albertmanukyan.monitoring.repository.MetricRepository;
-import dev.albertmanukyan.monitoring.repository.NotificationOutboxRepository;
-import dev.albertmanukyan.monitoring.repository.UserRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
-import java.util.Map;
 import java.util.stream.Stream;
-import net.datafaker.Faker;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
-import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
-class AlertRuleControllerTest {
+class AlertRuleControllerTest extends IntegrationTest {
 
 	private static final String RULES_URL = "/api/v1/alert-rules";
 	private static final String RULE_URL = "/api/v1/alert-rules/{id}";
@@ -71,42 +53,11 @@ class AlertRuleControllerTest {
 	private static final String ENABLED_FIELD = "enabled";
 	private static final String BLANK = " ";
 	private static final int SAME_VALUE_WIDER_SCALE = 4;
-	private static final Faker FAKER = new Faker();
-
-	@Autowired
-	private MockMvc mockMvc;
-
-	@Autowired
-	private JsonMapper jsonMapper;
-
-	@Autowired
-	private DeviceRepository deviceRepository;
-
-	@Autowired
-	private UserRepository userRepository;
-
-	@Autowired
-	private AlertRuleRepository alertRuleRepository;
-
-	@Autowired
-	private MetricRepository metricRepository;
-
-	@Autowired
-	private NotificationOutboxRepository notificationOutboxRepository;
-
-	@Autowired
-	private AlertInstanceRepository alertInstanceRepository;
 
 	private User currentUser;
 
 	@BeforeEach
-	void cleanDatabaseAndSaveCurrentUser() {
-		notificationOutboxRepository.deleteAll();
-		alertInstanceRepository.deleteAll();
-		metricRepository.deleteAll();
-		alertRuleRepository.deleteAll();
-		deviceRepository.deleteAll();
-		userRepository.deleteAll();
+	void saveCurrentUser() {
 		currentUser = saveManager();
 	}
 
@@ -246,10 +197,14 @@ class AlertRuleControllerTest {
 		mockMvc.perform(put(RULE_URL, updated.getId()).with(ownerToken())
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(jsonMapper.writeValueAsString(request)))
-				.andExpect(status().isConflict());
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.detail").value(ErrorMessages.ALERT_RULE_ALREADY_EXISTS.formatted(
+						existing.getMetricName(), existing.getOperator(), existing.getThreshold().toPlainString(),
+						device.getId())));
 
-		assertThat(alertRuleRepository.findById(updated.getId()).orElseThrow().getThreshold())
-				.isEqualByComparingTo(updated.getThreshold());
+		AlertRule unchanged = alertRuleRepository.findById(updated.getId()).orElseThrow();
+		assertThat(unchanged.getThreshold()).isEqualByComparingTo(updated.getThreshold());
+		assertThat(unchanged.getSeverity()).isEqualTo(updated.getSeverity());
 	}
 
 	@Test
@@ -267,11 +222,14 @@ class AlertRuleControllerTest {
 		assertThat(response.threshold()).isEqualByComparingTo(rule.getThreshold());
 	}
 
-	@Test
-	void get_unknownId_returns404() throws Exception {
+	@ParameterizedTest
+	@MethodSource("idMethods")
+	void idEndpoint_unknownId_returns404(HttpMethod method) throws Exception {
 		long id = unknownId();
 
-		mockMvc.perform(get(RULE_URL, id).with(ownerToken()))
+		mockMvc.perform(request(method, RULE_URL, id).with(ownerToken())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(jsonMapper.writeValueAsString(randomUpdateRequest())))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.detail").value(ErrorMessages.RESOURCE_NOT_FOUND.formatted(RULE_RESOURCE, id)));
 	}
@@ -332,18 +290,13 @@ class AlertRuleControllerTest {
 		assertThat(response.threshold()).isEqualByComparingTo(request.threshold());
 		assertThat(response.severity()).isEqualTo(request.severity());
 		assertThat(response.enabled()).isFalse();
-		assertThat(alertRuleRepository.findById(rule.getId()).orElseThrow().isEnabled()).isFalse();
-	}
-
-	@Test
-	void update_unknownId_returns404() throws Exception {
-		long id = unknownId();
-
-		mockMvc.perform(put(RULE_URL, id).with(ownerToken())
-						.contentType(MediaType.APPLICATION_JSON)
-						.content(jsonMapper.writeValueAsString(randomUpdateRequest())))
-				.andExpect(status().isNotFound())
-				.andExpect(jsonPath("$.detail").value(ErrorMessages.RESOURCE_NOT_FOUND.formatted(RULE_RESOURCE, id)));
+		AlertRule updated = alertRuleRepository.findById(rule.getId()).orElseThrow();
+		assertThat(updated.getDevice().getId()).isEqualTo(rule.getDevice().getId());
+		assertThat(updated.getMetricName()).isEqualTo(rule.getMetricName());
+		assertThat(updated.getOperator()).isEqualTo(request.operator());
+		assertThat(updated.getThreshold()).isEqualByComparingTo(request.threshold());
+		assertThat(updated.getSeverity()).isEqualTo(request.severity());
+		assertThat(updated.isEnabled()).isFalse();
 	}
 
 	@ParameterizedTest(name = "{1}")
@@ -356,16 +309,12 @@ class AlertRuleControllerTest {
 						.content(jsonMapper.writeValueAsString(request)))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.errors." + invalidField).exists());
-	}
 
-	@Test
-	void delete_existingRule_returns204AndRemovesIt() throws Exception {
-		AlertRule rule = saveRule(saveDevice());
-
-		mockMvc.perform(delete(RULE_URL, rule.getId()).with(ownerToken()))
-				.andExpect(status().isNoContent());
-
-		assertThat(alertRuleRepository.existsById(rule.getId())).isFalse();
+		AlertRule unchanged = alertRuleRepository.findById(rule.getId()).orElseThrow();
+		assertThat(unchanged.getOperator()).isEqualTo(rule.getOperator());
+		assertThat(unchanged.getThreshold()).isEqualByComparingTo(rule.getThreshold());
+		assertThat(unchanged.getSeverity()).isEqualTo(rule.getSeverity());
+		assertThat(unchanged.isEnabled()).isTrue();
 	}
 
 	@Test
@@ -374,6 +323,7 @@ class AlertRuleControllerTest {
 		AlertInstance alert = saveOpenAlert(rule);
 		UpdateAlertRuleRequest request = new UpdateAlertRuleRequest(rule.getOperator(), rule.getThreshold(),
 				rule.getSeverity(), false);
+		Instant requestedAt = Instant.now();
 
 		mockMvc.perform(put(RULE_URL, rule.getId()).with(ownerToken())
 						.contentType(MediaType.APPLICATION_JSON)
@@ -382,29 +332,23 @@ class AlertRuleControllerTest {
 
 		AlertInstance closed = alertInstanceRepository.findById(alert.getId()).orElseThrow();
 		assertThat(closed.getStatus()).isEqualTo(AlertStatus.CLOSED);
-		assertThat(closed.getClosedAt()).isNotNull();
+		assertThat(closed.getClosedAt()).isBetween(requestedAt, Instant.now());
 	}
 
 	@Test
-	void delete_ruleWithOpenAlert_closesItAndKeepsHistory() throws Exception {
+	void delete_ruleWithOpenAlert_removesRuleAndKeepsClosedAlert() throws Exception {
 		AlertRule rule = saveRule(saveDevice());
 		AlertInstance alert = saveOpenAlert(rule);
+		Instant requestedAt = Instant.now();
 
 		mockMvc.perform(delete(RULE_URL, rule.getId()).with(ownerToken()))
 				.andExpect(status().isNoContent());
 
+		assertThat(alertRuleRepository.existsById(rule.getId())).isFalse();
 		AlertInstance kept = alertInstanceRepository.findById(alert.getId()).orElseThrow();
 		assertThat(kept.getStatus()).isEqualTo(AlertStatus.CLOSED);
+		assertThat(kept.getClosedAt()).isBetween(requestedAt, Instant.now());
 		assertThat(kept.getRule()).isNull();
-	}
-
-	@Test
-	void delete_unknownId_returns404() throws Exception {
-		long id = unknownId();
-
-		mockMvc.perform(delete(RULE_URL, id).with(ownerToken()))
-				.andExpect(status().isNotFound())
-				.andExpect(jsonPath("$.detail").value(ErrorMessages.RESOURCE_NOT_FOUND.formatted(RULE_RESOURCE, id)));
 	}
 
 	@Test
@@ -459,11 +403,11 @@ class AlertRuleControllerTest {
 	}
 
 	private Device saveDevice() {
-		return deviceRepository.save(newDevice(currentUser));
+		return saveDevice(currentUser);
 	}
 
 	private Device saveForeignDevice() {
-		return deviceRepository.save(newDevice(saveManager()));
+		return saveDevice(saveManager());
 	}
 
 	private AlertInstance saveOpenAlert(AlertRule rule) {
@@ -474,13 +418,6 @@ class AlertRuleControllerTest {
 	private AlertRule saveRule(Device device) {
 		return alertRuleRepository.save(new AlertRule(device, randomMetricName(),
 				FAKER.options().option(RuleOperator.class), randomThreshold(), FAKER.options().option(Severity.class)));
-	}
-
-	private Device newDevice(User manager) {
-		Device device = new Device(FAKER.device().modelName(), FAKER.options().option(DeviceType.class),
-				FAKER.address().fullAddress(), Map.of(), manager);
-		device.issueApiKey(FAKER.hashing().sha256());
-		return device;
 	}
 
 	private static CreateAlertRuleRequest randomCreateRequest(Long deviceId) {
@@ -499,10 +436,6 @@ class AlertRuleControllerTest {
 
 	private static BigDecimal randomThreshold() {
 		return BigDecimal.valueOf(FAKER.number().randomDouble(2, 0, 100));
-	}
-
-	private static long unknownId() {
-		return FAKER.number().numberBetween(1_000_000L, 2_000_000L);
 	}
 
 	private static Stream<Arguments> invalidCreateRequests() {
@@ -556,11 +489,6 @@ class AlertRuleControllerTest {
 
 	private JwtRequestPostProcessor ownerToken() {
 		return jwt().jwt(token -> token.subject(currentUser.getId().toString()));
-	}
-
-	private User saveManager() {
-		return userRepository.save(new User(FAKER.name().firstName(), FAKER.name().lastName(),
-				FAKER.internet().emailAddress().toLowerCase(Locale.ROOT), FAKER.hashing().sha256()));
 	}
 
 }

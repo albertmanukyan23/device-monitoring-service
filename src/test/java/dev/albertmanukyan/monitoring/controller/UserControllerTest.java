@@ -8,42 +8,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import dev.albertmanukyan.monitoring.config.TestcontainersConfiguration;
+import dev.albertmanukyan.monitoring.config.IntegrationTest;
 import dev.albertmanukyan.monitoring.dto.request.LoginRequest;
 import dev.albertmanukyan.monitoring.dto.request.RegisterUserRequest;
 import dev.albertmanukyan.monitoring.dto.response.TokenResponse;
 import dev.albertmanukyan.monitoring.dto.response.UserResponse;
 import dev.albertmanukyan.monitoring.exception.ErrorMessages;
 import dev.albertmanukyan.monitoring.model.User;
-import dev.albertmanukyan.monitoring.repository.AlertInstanceRepository;
-import dev.albertmanukyan.monitoring.repository.AlertRuleRepository;
-import dev.albertmanukyan.monitoring.repository.DeviceRepository;
-import dev.albertmanukyan.monitoring.repository.MetricRepository;
-import dev.albertmanukyan.monitoring.repository.NotificationOutboxRepository;
-import dev.albertmanukyan.monitoring.repository.UserRepository;
 import java.util.Locale;
 import java.util.stream.Stream;
-import net.datafaker.Faker;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.web.servlet.MockMvc;
-import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
-class UserControllerTest {
+class UserControllerTest extends IntegrationTest {
 
 	private static final String REGISTER_URL = "/api/v1/users/register";
 	private static final String LOGIN_URL = "/api/v1/users/login";
@@ -54,47 +38,12 @@ class UserControllerTest {
 	private static final String EMAIL_FIELD = "email";
 	private static final String PASSWORD_FIELD = "password";
 	private static final String BLANK = " ";
-	private static final Faker FAKER = new Faker();
-
-	@Autowired
-	private MockMvc mockMvc;
-
-	@Autowired
-	private JsonMapper jsonMapper;
-
-	@Autowired
-	private NotificationOutboxRepository notificationOutboxRepository;
-
-	@Autowired
-	private AlertInstanceRepository alertInstanceRepository;
-
-	@Autowired
-	private MetricRepository metricRepository;
-
-	@Autowired
-	private AlertRuleRepository alertRuleRepository;
-
-	@Autowired
-	private DeviceRepository deviceRepository;
-
-	@Autowired
-	private UserRepository userRepository;
 
 	@Autowired
 	private PasswordEncoder passwordEncoder;
 
 	@Autowired
 	private JwtDecoder jwtDecoder;
-
-	@BeforeEach
-	void cleanDatabase() {
-		notificationOutboxRepository.deleteAll();
-		alertInstanceRepository.deleteAll();
-		metricRepository.deleteAll();
-		alertRuleRepository.deleteAll();
-		deviceRepository.deleteAll();
-		userRepository.deleteAll();
-	}
 
 	@Test
 	void register_validRequest_returns201WithLowercasedEmail() throws Exception {
@@ -118,6 +67,10 @@ class UserControllerTest {
 		assertThat(response.email()).isEqualTo(email);
 		assertThat(response.createdAt()).isNotNull();
 		User saved = userRepository.findByEmail(email).orElseThrow();
+		assertThat(saved.getId()).isEqualTo(response.id());
+		assertThat(saved.getName()).isEqualTo(request.name());
+		assertThat(saved.getSurname()).isEqualTo(request.surname());
+		assertThat(saved.getCreatedAt()).isEqualTo(response.createdAt());
 		assertThat(saved.getPasswordHash()).isNotEqualTo(password);
 		assertThat(passwordEncoder.matches(password, saved.getPasswordHash())).isTrue();
 	}

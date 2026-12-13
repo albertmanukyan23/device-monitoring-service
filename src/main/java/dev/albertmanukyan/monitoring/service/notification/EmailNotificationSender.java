@@ -1,7 +1,7 @@
-package dev.albertmanukyan.monitoring.service;
+package dev.albertmanukyan.monitoring.service.notification;
 
-import dev.albertmanukyan.monitoring.dto.notification.NotificationMessage;
 import dev.albertmanukyan.monitoring.config.properties.NotificationProperties;
+import dev.albertmanukyan.monitoring.dto.notification.NotificationMessage;
 import dev.albertmanukyan.monitoring.enums.NotificationChannel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,7 +19,6 @@ class EmailNotificationSender implements NotificationSender {
 	private static final String BODY_HEADER = "New alerts on devices you manage:";
 	private static final String LINE_PREFIX = System.lineSeparator() + "- ";
 
-	// Spring Boot creates a JavaMailSender only when SPRING_MAIL_HOST is set
 	private final ObjectProvider<JavaMailSender> mailSender;
 	private final NotificationProperties properties;
 

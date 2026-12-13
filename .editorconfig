@@ -1,0 +1,32 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Checkstyle (config/checkstyle/checkstyle.xml) fails the build on space indentation, lines over 120 characters and
+# wildcard imports; these settings make IntelliJ format the same way, so Reformat Code never breaks the build.
+[*.java]
+indent_style = tab
+indent_size = 4
+tab_width = 4
+ij_continuation_indent_size = 8
+max_line_length = 120
+ij_java_class_count_to_use_import_on_demand = 999
+ij_java_names_count_to_use_import_on_demand = 999
+
+[*.{kts,gradle}]
+indent_style = tab
+tab_width = 4
+
+[*.{yml,yaml,json}]
+indent_style = space
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[gradlew.bat]
+end_of_line = crlf

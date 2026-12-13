@@ -1,4 +1,4 @@
-package dev.albertmanukyan.monitoring.service;
+package dev.albertmanukyan.monitoring.service.notification;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;

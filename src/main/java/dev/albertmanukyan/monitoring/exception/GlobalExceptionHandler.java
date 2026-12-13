@@ -3,10 +3,9 @@ package dev.albertmanukyan.monitoring.exception;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.Map;
-
 import lombok.extern.slf4j.Slf4j;
-import org.jspecify.annotations.NonNull;
 import org.hibernate.exception.ConstraintViolationException;
+import org.jspecify.annotations.NonNull;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -55,7 +54,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ErrorMessages.DATA_CONFLICT);
 	}
 
-	// the only place that logs a stack trace; the client gets no internal details
 	@ExceptionHandler(Exception.class)
 	ProblemDetail handleUnexpected(Exception exception, HttpServletRequest request) {
 		log.error("Unexpected error on {} {}", request.getMethod(), request.getRequestURI(), exception);
@@ -68,7 +66,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 			@NonNull HttpHeaders headers,
 			@NonNull HttpStatusCode status,
 			@NonNull WebRequest request) {
-
 		Map<String, String> errors = new LinkedHashMap<>();
 		for (FieldError fieldError : exception.getBindingResult().getFieldErrors()) {
 			errors.putIfAbsent(fieldError.getField(), fieldError.getDefaultMessage());
@@ -84,10 +81,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 			@NonNull HttpHeaders headers,
 			@NonNull HttpStatusCode status,
 			@NonNull WebRequest request) {
-
 		Map<String, String> errors = new LinkedHashMap<>();
 		for (ParameterValidationResult result : exception.getParameterValidationResults()) {
-			// a @Valid body validated together with constrained path or query params reports per-field errors
 			if (result instanceof ParameterErrors bodyErrors) {
 				bodyErrors.getFieldErrors().forEach(fieldError ->
 						errors.putIfAbsent(fieldError.getField(), fieldError.getDefaultMessage()));

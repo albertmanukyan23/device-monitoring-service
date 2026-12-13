@@ -1,4 +1,4 @@
-package dev.albertmanukyan.monitoring.service;
+package dev.albertmanukyan.monitoring.service.notification;
 
 import dev.albertmanukyan.monitoring.dto.notification.NotificationMessage;
 import dev.albertmanukyan.monitoring.enums.NotificationChannel;
@@ -9,7 +9,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-// not transactional: claiming and marking are separate transactions, sending happens between them
 @Slf4j
 @Service
 class NotificationDispatcher {
@@ -26,7 +25,8 @@ class NotificationDispatcher {
 
 	@Scheduled(
 			initialDelayString = "${notifications.poll-interval}",
-			fixedDelayString = "${notifications.poll-interval}")
+			fixedDelayString = "${notifications.poll-interval}"
+	)
 	void dispatch() {
 		notificationService.claimMessages().forEach(this::deliver);
 	}
@@ -41,14 +41,15 @@ class NotificationDispatcher {
 		}
 		try {
 			sender.send(message);
-			notificationService.markSent(message.outboxIds());
-			log.info("Message with {} alert(s) for user {} handled by {} channel", message.outboxIds().size(),
-					message.recipientId(), message.channel());
 		} catch (RuntimeException exception) {
 			log.warn("Message for user {} via {} failed: {}", message.recipientId(), message.channel(),
 					exception.getClass().getSimpleName());
 			notificationService.markFailed(message.outboxIds(), exception.getMessage());
+			return;
 		}
+		notificationService.markSent(message.outboxIds());
+		log.info("Message with {} alert(s) for user {} handled by {} channel", message.outboxIds().size(),
+				message.recipientId(), message.channel());
 	}
 
 }

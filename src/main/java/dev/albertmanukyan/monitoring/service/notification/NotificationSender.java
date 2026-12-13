@@ -1,4 +1,4 @@
-package dev.albertmanukyan.monitoring.service;
+package dev.albertmanukyan.monitoring.service.notification;
 
 import dev.albertmanukyan.monitoring.dto.notification.NotificationMessage;
 import dev.albertmanukyan.monitoring.enums.NotificationChannel;

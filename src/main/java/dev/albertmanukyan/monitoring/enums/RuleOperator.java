@@ -7,7 +7,6 @@ public enum RuleOperator {
 	LESS_THAN,
 	EQUALS;
 
-	// compareTo, not equals: BigDecimal.equals treats 80.0 and 80.00 as different values
 	public boolean isViolated(BigDecimal value, BigDecimal threshold) {
 		int comparison = value.compareTo(threshold);
 		return switch (this) {

@@ -14,8 +14,8 @@ import dev.albertmanukyan.monitoring.enums.Severity;
 import dev.albertmanukyan.monitoring.model.AlertInstance;
 import dev.albertmanukyan.monitoring.model.AlertRule;
 import dev.albertmanukyan.monitoring.model.Device;
-import dev.albertmanukyan.monitoring.model.User;
 import dev.albertmanukyan.monitoring.model.Metric;
+import dev.albertmanukyan.monitoring.model.User;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -101,14 +101,15 @@ class AlertEvaluationServiceTest {
 		Device device = newDevice();
 		AlertRule rule = newRule(device);
 		Metric metric = newMetric(device, VIOLATING_VALUE);
-		rule.markEvaluated(metric.getMeasuredAt().plus(1, ChronoUnit.MINUTES));
+		Instant lastEvaluatedAt = metric.getMeasuredAt().plus(1, ChronoUnit.MINUTES);
+		rule.markEvaluated(lastEvaluatedAt);
 		when(alertRuleService.findRulesForEvaluation(device.getId(), METRIC_NAME)).thenReturn(List.of(rule));
 		when(alertService.findOpenAlertsByRuleId(anyCollection())).thenReturn(new HashMap<>());
 
 		alertEvaluationService.evaluate(metric);
 
 		verify(alertService, never()).openAlerts(any(), any(), any());
-		assertThat(rule.isStale(metric.getMeasuredAt())).isTrue();
+		assertThat(rule.getLastEvaluatedAt()).isEqualTo(lastEvaluatedAt);
 	}
 
 	@Test

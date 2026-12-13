@@ -34,6 +34,7 @@ public class AlertController {
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Alert found"),
 			@ApiResponse(responseCode = "400", description = "Invalid id"),
+			@ApiResponse(responseCode = "401", description = "Missing or invalid token"),
 			@ApiResponse(responseCode = "404", description = "Alert not found")
 	})
 	public ResponseEntity<AlertResponse> get(@PathVariable @Positive Long id) {
@@ -44,14 +45,15 @@ public class AlertController {
 	@Operation(summary = "List alerts, optionally filtered by device, status and severity")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Page of alerts"),
-			@ApiResponse(responseCode = "400", description = "Invalid parameters")
+			@ApiResponse(responseCode = "400", description = "Invalid parameters"),
+			@ApiResponse(responseCode = "401", description = "Missing or invalid token")
 	})
 	public ResponseEntity<PageResponse<AlertResponse>> list(
 			@RequestParam(required = false) @Positive Long deviceId,
 			@RequestParam(required = false) AlertStatus status,
 			@RequestParam(required = false) Severity severity,
 			@Valid @ParameterObject PageQuery paging) {
-		return ResponseEntity.ok(alertService.list(deviceId, status, severity, paging.page(), paging.size()));
+		return ResponseEntity.ok(alertService.list(deviceId, status, severity, paging));
 	}
 
 }

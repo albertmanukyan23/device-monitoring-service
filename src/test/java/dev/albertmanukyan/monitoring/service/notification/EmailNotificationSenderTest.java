@@ -1,4 +1,4 @@
-package dev.albertmanukyan.monitoring.service;
+package dev.albertmanukyan.monitoring.service.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -7,8 +7,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.albertmanukyan.monitoring.dto.notification.NotificationMessage;
 import dev.albertmanukyan.monitoring.config.properties.NotificationProperties;
+import dev.albertmanukyan.monitoring.dto.notification.NotificationMessage;
 import dev.albertmanukyan.monitoring.enums.NotificationChannel;
 import dev.albertmanukyan.monitoring.enums.Severity;
 import java.time.Duration;

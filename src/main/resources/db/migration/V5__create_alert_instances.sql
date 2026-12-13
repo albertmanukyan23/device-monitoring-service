@@ -5,8 +5,8 @@ create table alert_instances (
     rule_id       bigint,
     metric_name   varchar(255) not null,
     trigger_value numeric      not null,
-    severity      varchar(15)  not null,
-    status        varchar(15)  not null,
+    severity      varchar(50)  not null,
+    status        varchar(50)  not null,
     opened_at     timestamptz  not null,
     closed_at     timestamptz,
     created_at    timestamptz  not null default now(),
@@ -15,7 +15,8 @@ create table alert_instances (
     constraint fk_alert_instances_rule foreign key (rule_id) references alert_rules (id) on delete set null,
     constraint ck_alert_instances_severity check (severity in ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')),
     constraint ck_alert_instances_status check (status in ('OPEN', 'CLOSED')),
-    constraint ck_alert_instances_closed_at check ((status = 'OPEN') = (closed_at is null))
+    constraint ck_alert_instances_closed_at check ((status = 'OPEN') = (closed_at is null)),
+    constraint ck_alert_instances_closed_after_opened check (closed_at >= opened_at)
 );
 
 -- enforces one open alert per rule even under concurrent metric ingestion

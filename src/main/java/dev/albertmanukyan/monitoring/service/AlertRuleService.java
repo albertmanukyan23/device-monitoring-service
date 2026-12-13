@@ -1,6 +1,7 @@
 package dev.albertmanukyan.monitoring.service;
 
 import dev.albertmanukyan.monitoring.dto.request.CreateAlertRuleRequest;
+import dev.albertmanukyan.monitoring.dto.request.PageQuery;
 import dev.albertmanukyan.monitoring.dto.request.UpdateAlertRuleRequest;
 import dev.albertmanukyan.monitoring.dto.response.AlertRuleResponse;
 import dev.albertmanukyan.monitoring.dto.response.PageResponse;
@@ -17,8 +18,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class AlertRuleService {
 
 	private static final String RESOURCE_NAME = "Alert rule";
-	private static final String SORT_PROPERTY = "id";
 
 	private final AlertRuleRepository alertRuleRepository;
 	private final AlertRuleMapper alertRuleMapper;
@@ -56,12 +55,12 @@ public class AlertRuleService {
 	}
 
 	@Transactional(readOnly = true)
-	public PageResponse<AlertRuleResponse> list(Long deviceId, int page, int size) {
+	public PageResponse<AlertRuleResponse> list(Long deviceId, PageQuery paging) {
 		Long userId = currentUser.id();
-		PageRequest pageRequest = PageRequest.of(page, size, Sort.by(SORT_PROPERTY));
+		Pageable pageable = paging.toPageable();
 		Page<AlertRule> rules = deviceId == null
-				? alertRuleRepository.findByDeviceManagerId(userId, pageRequest)
-				: alertRuleRepository.findByDeviceIdAndDeviceManagerId(deviceId, userId, pageRequest);
+				? alertRuleRepository.findByDeviceManagerId(userId, pageable)
+				: alertRuleRepository.findByDeviceIdAndDeviceManagerId(deviceId, userId, pageable);
 		return PageResponse.from(rules.map(alertRuleMapper::toResponse));
 	}
 
@@ -74,7 +73,7 @@ public class AlertRuleService {
 			throw duplicateCondition(deviceId, rule.getMetricName(), request.operator(), request.threshold());
 		}
 		alertRuleMapper.updateEntity(rule, request);
-		// a disabled rule is no longer evaluated, so its open alert would otherwise never close
+
 		if (!rule.isEnabled()) {
 			alertService.closeOpenAlertForRule(id);
 		}
@@ -90,24 +89,25 @@ public class AlertRuleService {
 		log.info("Alert rule {} deleted", id);
 	}
 
-	// rules feeding evaluation are locked in id order, serialising concurrent metrics for the same rules
 	@Transactional(propagation = Propagation.MANDATORY)
 	public List<AlertRule> findRulesForEvaluation(Long deviceId, String metricName) {
-		return alertRuleRepository.findByDeviceIdAndMetricNameAndEnabledTrueOrderByIdAsc(deviceId, metricName);
+		return alertRuleRepository.findForUpdateByDeviceIdAndMetricNameAndEnabledTrueOrderByIdAsc(deviceId, metricName);
 	}
 
-	// changes lock the rule before touching its alerts: the same order as evaluation, so the two cannot deadlock.
-	// Ownership is checked after the lock, because locking a join with the device would lock the device row too
+	// locks only the rule row (not the device), before its alerts, the same order as evaluation, so no deadlock
 	private AlertRule findOwnedRuleForUpdate(Long id) {
-		return alertRuleRepository.findForUpdateById(id)
-				.filter(rule -> rule.getDevice().isManagedBy(currentUser.id()))
+		return alertRuleRepository.findForUpdateByIdAndDeviceManagerId(id, currentUser.id())
 				.orElseThrow(() -> new ResourceNotFoundException(RESOURCE_NAME, id));
 	}
 
-	private static ConflictException duplicateCondition(Long deviceId, String metricName, RuleOperator operator,
+	private static ConflictException duplicateCondition(
+			Long deviceId,
+			String metricName,
+			RuleOperator operator,
 			BigDecimal threshold) {
-		return new ConflictException(ErrorMessages.ALERT_RULE_ALREADY_EXISTS.formatted(metricName, operator,
-				threshold.toPlainString(), deviceId));
+		String message = ErrorMessages.ALERT_RULE_ALREADY_EXISTS.formatted(metricName, operator,
+				threshold.toPlainString(), deviceId);
+		return new ConflictException(message);
 	}
 
 }

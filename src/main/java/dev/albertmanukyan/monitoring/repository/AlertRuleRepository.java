@@ -13,7 +13,6 @@ import org.springframework.data.jpa.repository.Lock;
 
 public interface AlertRuleRepository extends JpaRepository<AlertRule, Long> {
 
-	// operator queries filter by the device manager in the same statement, so a foreign rule is simply not found
 	Optional<AlertRule> findByIdAndDeviceManagerId(Long id, Long managerId);
 
 	Page<AlertRule> findByDeviceManagerId(Long managerId, Pageable pageable);
@@ -21,11 +20,10 @@ public interface AlertRuleRepository extends JpaRepository<AlertRule, Long> {
 	Page<AlertRule> findByDeviceIdAndDeviceManagerId(Long deviceId, Long managerId, Pageable pageable);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	Optional<AlertRule> findForUpdateById(Long id);
+	Optional<AlertRule> findForUpdateByIdAndDeviceManagerId(Long id, Long managerId);
 
-	// ordered by id so concurrent evaluations lock the same rows in the same order and cannot deadlock
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	List<AlertRule> findByDeviceIdAndMetricNameAndEnabledTrueOrderByIdAsc(Long deviceId, String metricName);
+	List<AlertRule> findForUpdateByDeviceIdAndMetricNameAndEnabledTrueOrderByIdAsc(Long deviceId, String metricName);
 
 	boolean existsByDeviceIdAndMetricNameAndOperatorAndThreshold(Long deviceId, String metricName,
 			RuleOperator operator, BigDecimal threshold);

@@ -22,8 +22,8 @@ import lombok.Setter;
 import org.hibernate.annotations.Generated;
 
 @Entity
-@Table(name = "alert_rules")
 @Getter
+@Table(name = "alert_rules")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AlertRule {
 
@@ -31,8 +31,8 @@ public class AlertRule {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "device_id")
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	private Device device;
 
 	private String metricName;
@@ -63,6 +63,10 @@ public class AlertRule {
 		this.operator = operator;
 		this.threshold = threshold;
 		this.severity = severity;
+	}
+
+	public boolean isViolatedBy(BigDecimal value) {
+		return operator.isViolated(value, threshold);
 	}
 
 	// a reading measured before the last evaluated one arrived late and must not change the alert state

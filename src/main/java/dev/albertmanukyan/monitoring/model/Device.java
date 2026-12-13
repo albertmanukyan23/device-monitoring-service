@@ -20,6 +20,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.CurrentTimestamp;
 import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -53,13 +54,16 @@ public class Device {
 
 	private String apiKeyHash;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "manager_id")
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	private User manager;
 
 	@Generated
 	@Column(insertable = false, updatable = false)
 	private Instant createdAt;
+
+	@CurrentTimestamp
+	private Instant updatedAt;
 
 	public Device(String name, DeviceType type, String location, Map<String, String> attributes, User manager) {
 		this.name = name;
@@ -81,10 +85,6 @@ public class Device {
 
 	public void deactivate() {
 		status = DeviceStatus.INACTIVE;
-	}
-
-	public boolean isManagedBy(Long userId) {
-		return userId.equals(manager.getId());
 	}
 
 }

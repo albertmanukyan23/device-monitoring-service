@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class DeviceKeyService {
 
-	// the prefix makes a leaked key recognisable in logs or source code
+	// the prefix makes a leaked key recognizable in logs or source code
 	public static final String KEY_PREFIX = "dmk_";
 	private static final int KEY_BYTES = 32;
 	private static final String HASH_ALGORITHM = "SHA-256";

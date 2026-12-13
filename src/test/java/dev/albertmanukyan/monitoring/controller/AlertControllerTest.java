@@ -6,11 +6,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import dev.albertmanukyan.monitoring.config.TestcontainersConfiguration;
+import dev.albertmanukyan.monitoring.config.IntegrationTest;
 import dev.albertmanukyan.monitoring.dto.response.AlertResponse;
 import dev.albertmanukyan.monitoring.dto.response.PageResponse;
 import dev.albertmanukyan.monitoring.enums.AlertStatus;
-import dev.albertmanukyan.monitoring.enums.DeviceType;
 import dev.albertmanukyan.monitoring.enums.RuleOperator;
 import dev.albertmanukyan.monitoring.enums.Severity;
 import dev.albertmanukyan.monitoring.exception.ErrorMessages;
@@ -18,35 +17,17 @@ import dev.albertmanukyan.monitoring.model.AlertInstance;
 import dev.albertmanukyan.monitoring.model.AlertRule;
 import dev.albertmanukyan.monitoring.model.Device;
 import dev.albertmanukyan.monitoring.model.User;
-import dev.albertmanukyan.monitoring.repository.AlertInstanceRepository;
-import dev.albertmanukyan.monitoring.repository.AlertRuleRepository;
-import dev.albertmanukyan.monitoring.repository.DeviceRepository;
-import dev.albertmanukyan.monitoring.repository.MetricRepository;
-import dev.albertmanukyan.monitoring.repository.NotificationOutboxRepository;
-import dev.albertmanukyan.monitoring.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Locale;
-import java.util.Map;
-import net.datafaker.Faker;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
-import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
-class AlertControllerTest {
+class AlertControllerTest extends IntegrationTest {
 
 	private static final String ALERTS_URL = "/api/v1/alerts";
 	private static final String ALERT_URL = "/api/v1/alerts/{id}";
@@ -54,42 +35,11 @@ class AlertControllerTest {
 	private static final String DEVICE_ID_PARAM = "deviceId";
 	private static final String STATUS_PARAM = "status";
 	private static final String SEVERITY_PARAM = "severity";
-	private static final Faker FAKER = new Faker();
-
-	@Autowired
-	private MockMvc mockMvc;
-
-	@Autowired
-	private JsonMapper jsonMapper;
-
-	@Autowired
-	private DeviceRepository deviceRepository;
-
-	@Autowired
-	private UserRepository userRepository;
-
-	@Autowired
-	private AlertRuleRepository alertRuleRepository;
-
-	@Autowired
-	private MetricRepository metricRepository;
-
-	@Autowired
-	private NotificationOutboxRepository notificationOutboxRepository;
-
-	@Autowired
-	private AlertInstanceRepository alertInstanceRepository;
 
 	private User currentUser;
 
 	@BeforeEach
-	void cleanDatabaseAndSaveCurrentUser() {
-		notificationOutboxRepository.deleteAll();
-		alertInstanceRepository.deleteAll();
-		metricRepository.deleteAll();
-		alertRuleRepository.deleteAll();
-		deviceRepository.deleteAll();
-		userRepository.deleteAll();
+	void saveCurrentUser() {
 		currentUser = saveManager();
 	}
 
@@ -162,7 +112,7 @@ class AlertControllerTest {
 
 	@Test
 	void get_unknownId_returns404() throws Exception {
-		long id = FAKER.number().numberBetween(1_000_000L, 2_000_000L);
+		long id = unknownId();
 
 		mockMvc.perform(get(ALERT_URL, id).with(ownerToken()))
 				.andExpect(status().isNotFound())
@@ -204,13 +154,6 @@ class AlertControllerTest {
 		return saveDevice(currentUser);
 	}
 
-	private Device saveDevice(User manager) {
-		Device device = new Device(FAKER.device().modelName(), FAKER.options().option(DeviceType.class),
-				FAKER.address().fullAddress(), Map.of(), manager);
-		device.issueApiKey(FAKER.hashing().sha256());
-		return deviceRepository.save(device);
-	}
-
 	// a distinct threshold per rule keeps several rules of one device clear of the unique condition constraint
 	private AlertRule saveRule(Device device, Severity severity) {
 		BigDecimal threshold = BigDecimal.valueOf(FAKER.number().numberBetween(1, 1_000_000));
@@ -235,11 +178,6 @@ class AlertControllerTest {
 
 	private JwtRequestPostProcessor ownerToken() {
 		return jwt().jwt(token -> token.subject(currentUser.getId().toString()));
-	}
-
-	private User saveManager() {
-		return userRepository.save(new User(FAKER.name().firstName(), FAKER.name().lastName(),
-				FAKER.internet().emailAddress().toLowerCase(Locale.ROOT), FAKER.hashing().sha256()));
 	}
 
 }
